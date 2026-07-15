@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/png" href="icono.png">
+    <title>The Viper</title>
+</head>
+
+<body>
+    <header>
+        <div class="logo">THE VIPER</div>
+        <div class="header-actions">
+            <button onclick="paradaEmergenciaTodos()" class="btn-estop" title="Parada de Emergencia General">🚨
+                E-STOP</button>
+            <select id="select-brazo" onchange="actualizarInterfazBrazoActivo()"></select>
+            <button onclick="abrirModalRegistrarBrazo()" class="btn-mini-add" title="Añadir Brazo">+</button>
+            <button onclick="eliminarBrazoActivo()" class="btn-mini-delete" title="Eliminar Brazo Activo">-</button>
+            <button onclick="abrirModalAyuda()" class="btn-mini-help" title="Ayuda y Manual">❓</button>
+        </div>
+    </header>
+
+    <!-- NAVEGACIÓN POR PESTAÑAS (TABS INTERNAS) -->
+    <div class="tab-navigation">
+        <button id="tab-btn-control" class="tab-btn active" onclick="switchTab('control')">🕹️ Panel de Control</button>
+        <button id="tab-btn-reportes" class="tab-btn" onclick="switchTab('reportes')">
+            📋 Reporte de Incidentes
+            <span id="incident-badge" class="incident-badge hidden">0</span>
+        </button>
+    </div>
+
+    <!-- CONTENIDO PESTAÑA 1: PANEL DE CONTROL -->
+    <div id="tab-control" class="tab-content">
+        <main>
+            <div class="canvas-wrapper">
+                <canvas id="canvasBrazo"></canvas>
+                <div id="hint">Toca una articulación para ajustar</div>
+            </div>
+
+            <section id="panel-control">
+                <h2 id="parte-nombre">Selecciona un eje</h2>
+                <div class="dial-container">
+                    <button class="btn-ctrl" onmousedown="cambiarGrados(-1)" onmouseup="cambiarGrados(0)"
+                        onmouseleave="cambiarGrados(0)" ontouchstart="cambiarGrados(-1); event.preventDefault();"
+                        ontouchend="cambiarGrados(0)">-</button>
+                    <div class="value-display"><span id="grado-txt">90</span>°</div>
+                    <button class="btn-ctrl" onmousedown="cambiarGrados(1)" onmouseup="cambiarGrados(0)"
+                        onmouseleave="cambiarGrados(0)" ontouchstart="cambiarGrados(1); event.preventDefault();"
+                        ontouchend="cambiarGrados(0)">+</button>
+                </div>
+
+                <!-- HUD TELEMETRÍA DINÁMICA DE SENSORES (GAS Y I2C) -->
+                <div id="contenedor-sensores"></div>
+                <!-- Banner de Alerta Crítica (Oculto por defecto) -->
+                <div id="gas-alert-banner" class="gas-alert-banner hidden">
+                    ⚠️ ¡PELIGRO! CONDICIÓN CRÍTICA DETECTADA - SISTEMA BLOQUEADO
+                </div>
+
+                <div class="record-box">
+                    <input type="text" id="sec-name" placeholder="Nombre de la rutina">
+                    <button onclick="capturarPaso()" class="btn-action">Capturar Paso</button>
+                    <button onclick="guardarSecuencia()" class="btn-action save">Guardar en Memoria</button>
+                </div>
+            </section>
+        </main>
+
+        <section class="library">
+            <h3>Secuencias Guardadas</h3>
+            <div class="control-rutinas">
+                <button id="btn-play" onclick="toggleSecuencia()" class="btn-action play">▶ Reproducir</button>
+                <button onclick="eliminarSecuenciaSeleccionada()" class="btn-action delete">🗑 Eliminar</button>
+            </div>
+            <div id="lista-secuencias"></div>
+        </section>
+    </div>
+
+    <!-- CONTENIDO PESTAÑA 2: REPORTE DE INCIDENTES -->
+    <div id="tab-reportes" class="tab-content hidden">
+        <section class="reports-section">
+            <div class="reports-header">
+                <h2>📋 Historial de Incidentes de Fuga de Gas</h2>
+                <button onclick="confirmarLimpiarReportes()" class="btn-action delete-all">🗑️ Limpiar
+                    Historial</button>
+            </div>
+
+            <div class="table-container">
+                <table class="report-table">
+                    <thead>
+                        <tr>
+                            <th>🤖 Brazo Robótico</th>
+                            <th>📡 Dirección MAC</th>
+                            <th>⚠️ Nivel de Gas</th>
+                            <th>🕒 Hora del Evento</th>
+                            <th>🛡️ Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportes-body">
+                        <tr id="no-reports-row">
+                            <td colspan="5" class="empty-message">No se han registrado incidentes de seguridad. Todos
+                                los brazos operan en condiciones óptimas.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <footer>
+        <div id="status-bar">Red: The_Viper_Net</div>
+        <div id="status-bar">Contraseña: 12345678</div>
+    </footer>
+
+    <!-- MODAL DE AYUDA (HELP MODAL) -->
+    <div id="help-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>❓ Guía de Operación - The Viper</h2>
+                <span class="close-btn" onclick="cerrarModalAyuda()">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="help-section">
+                    <h3>🕹️ Control Manual en Tiempo Real</h3>
+                    <p>Interactúa directamente con el brazo robótico virtual en pantalla:</p>
+                    <ul>
+                        <li><strong>Selección de Eje:</strong> Toca o haz clic sobre los círculos del brazo en el
+                            gráfico 2D (Base, Hombro, Codo, Muñeca o Pinza) para seleccionarlo. El eje activo se marcará
+                            en color rojo brillante.</li>
+                        <li><strong>Ajuste de Ángulo:</strong> Presiona los botones <strong>-</strong> y
+                            <strong>+</strong> para restar o sumar grados (de 0° a 180°).</li>
+                        <li><strong>Movimiento Continuo:</strong> Mantén presionado el botón <strong>-</strong> o
+                            <strong>+</strong> para realizar un movimiento rápido y fluido en tiempo real.</li>
+                    </ul>
+                </div>
+
+                <div class="help-section">
+                    <h3>➕ Registro y Configuración OTA</h3>
+                    <p>Agrega nuevos brazos robóticos de forma inalámbrica:</p>
+                    <ul>
+                        <li>Presiona el botón <strong>+</strong> en la cabecera para abrir el asistente de registro.
+                        </li>
+                        <li>Ingresa un <strong>Nombre</strong> identificativo y la <strong>Dirección MAC</strong> de la
+                            placa ESP32 esclava (Formato estándar: <code>AA:BB:CC:DD:EE:FF</code>).</li>
+                        <li>Establece el número de articulaciones (1 a 7) y asigna los canales correspondientes (0-15)
+                            del driver servo PCA9685.</li>
+                        <li>Selecciona qué sensores tiene incorporados el esclavo (Gas MQ-2/9/7, Temperatura, Presión o
+                            Humedad I2C).</li>
+                        <li>Al finalizar, el Master guardará el registro y transmitirá automáticamente la configuración
+                            al esclavo por ESP-NOW de forma inalámbrica (OTA).</li>
+                    </ul>
+                </div>
+
+                <div class="help-section">
+                    <h3>💾 Programación de Rutinas y Secuencias</h3>
+                    <p>Automatiza el movimiento del brazo activo:</p>
+                    <ul>
+                        <li><strong>Capturar Paso:</strong> Guarda la posición angular actual de todos los servos en la
+                            lista de la secuencia temporal.</li>
+                        <li><strong>Guardar en Memoria:</strong> Escribe un nombre único para la rutina y presiona este
+                            botón para almacenarla de forma permanente en la memoria interna (SPIFFS) del Master y
+                            distribuirla a todos los brazos registrados.</li>
+                        <li><strong>Reproducir/Detener:</strong> Selecciona una rutina de la lista de secuencias
+                            guardadas y presiona <strong>▶ Reproducir</strong> para ejecutar la secuencia en bucle en el
+                            brazo robótico seleccionado. Presiona <strong>⏹ Detener</strong> para finalizarla.</li>
+                        <li><strong>Eliminar:</strong> Borra permanentemente la secuencia seleccionada tanto del Master
+                            como de la memoria local de todos los esclavos.</li>
+                    </ul>
+                </div>
+
+                <div class="help-section">
+                    <h3>🛡️ Telemetría y Protocolo de Seguridad</h3>
+                    <p>Monitoreo inteligente en entornos industriales:</p>
+                    <ul>
+                        <li>La telemetría de los sensores se actualiza en tiempo real en la pantalla.</li>
+                        <li><strong>Umbrales Críticos:</strong> El sistema monitorea de forma automática que los valores
+                            se mantengan seguros. Si hay una fuga de gas (lectura &gt; 1000 ADC) o temperatura extrema
+                            (&gt; 40°C):
+                            <ol>
+                                <li>Se activará un banner rojo parpadeante de advertencia crítica en el panel.</li>
+                                <li>Se enviará una orden preventiva de parada a ese brazo robótico específico,
+                                    interrumpiendo cualquier rutina automática para evitar chispas o sobrecalentamiento.
+                                </li>
+                                <li>Se generará de forma automática un registro con hora, fecha, MAC y sensor crítico en
+                                    la pestaña de <strong>Reporte de Incidentes</strong>.</li>
+                            </ol>
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="help-section">
+                    <h3>🚨 Parada de Emergencia General (E-STOP)</h3>
+                    <p>Medida de seguridad definitiva:</p>
+                    <ul>
+                        <li>Al presionar el botón rojo <strong>🚨 E-STOP</strong> en la cabecera, se transmitirá
+                            inmediatamente y en paralelo una señal inalámbrica de detención total a
+                            <strong>todos</strong> los brazos registrados en la base de datos, deteniendo de forma
+                            instantánea cualquier tarea que estén ejecutando.</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-action save" onclick="cerrarModalAyuda()">Entendido</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE REGISTRO DE BRAZO -->
+    <div id="registro-brazo-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>➕ Registrar Nuevo Brazo</h2>
+                <span class="close-btn" onclick="cerrarModalRegistrarBrazo()">&times;</span>
+            </div>
+            <form id="form-registrar-brazo" onsubmit="guardarNuevoBrazo(event)">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="reg-nombre">Nombre del Brazo</label>
+                        <input type="text" id="reg-nombre" placeholder="Ej. Esclavo 2" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-mac">Dirección MAC (ESP32)</label>
+                        <input type="text" id="reg-mac" placeholder="Formato: 00:70:07:E5:F1:38" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-cantidad">Cantidad de Articulaciones (1 a 7)</label>
+                        <select id="reg-cantidad" class="reg-select" onchange="generarCamposArticulaciones()">
+                            <option value="1">1</option>
+                            <option value="2">2</option>
+                            <option value="3">3</option>
+                            <option value="4">4</option>
+                            <option value="5" selected>5</option>
+                            <option value="6">6</option>
+                            <option value="7">7</option>
+                        </select>
+                    </div>
+
+                    <!-- Configuración dinámica de articulaciones -->
+                    <div class="joints-section">
+                        <h3>⚙️ Articulaciones (Motores PCA9685)</h3>
+                        <div id="reg-articulaciones-container"></div>
+                    </div>
+
+                    <!-- Configuración de Sensores -->
+                    <div class="sensors-section">
+                        <h3>🔌 Sensores y Mediciones</h3>
+                        <div class="checkbox-group">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="sensor-gas2" checked>
+                                <span>Gas (MQ-2)</span>
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="sensor-gas9" checked>
+                                <span>Gas (MQ-9)</span>
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="sensor-gas7" checked>
+                                <span>Gas (MQ-7)</span>
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="sensor-temp">
+                                <span>Temperatura (I2C)</span>
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="sensor-pres">
+                                <span>Presión (I2C)</span>
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="sensor-hum">
+                                <span>Humedad (I2C)</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-action btn-cancel"
+                        onclick="cerrarModalRegistrarBrazo()">Cancelar</button>
+                    <button type="submit" class="btn-action save">Registrar Brazo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL DE CONFIRMACIÓN DE ELIMINACIÓN -->
+    <div id="delete-confirm-modal" class="modal hidden">
+        <div class="modal-content modal-confirm">
+            <div class="modal-header header-danger">
+                <h2>⚠️ Confirmar Eliminación</h2>
+                <span class="close-btn" onclick="cerrarModalEliminar()">&times;</span>
+            </div>
+            <div class="modal-body text-center">
+                <p>¿Estás seguro de que deseas eliminar permanentemente el brazo <strong id="delete-brazo-nombre"
+                        class="text-neon-danger"></strong>?</p>
+                <p class="warning-text">Esta acción no se puede deshacer y detendrá cualquier comunicación con el
+                    dispositivo.</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-action btn-cancel" onclick="cerrarModalEliminar()">Cancelar</button>
+                <button class="btn-action btn-danger" onclick="confirmarEliminarBrazo()">Sí, Eliminar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE NOTIFICACIÓN GLOBAL -->
+    <div id="notif-modal" class="modal hidden">
+        <div class="modal-content modal-confirm">
+            <div id="notif-header" class="modal-header">
+                <h2 id="notif-titulo">Notificación</h2>
+                <span class="close-btn" onclick="cerrarModalNotif()">&times;</span>
+            </div>
+            <div class="modal-body text-center">
+                <p id="notif-mensaje"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-action save" onclick="cerrarModalNotif()">Entendido</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>
